@@ -215,9 +215,9 @@ git merge upstream/main
 ```
 
 To keep these merges easy, change upstream's files as little as possible: put new features in new files where
-that works, and document the fork here rather than in the README. The fork's code is in `src/attention.rs`,
-`src/tab_groups.rs`, `src/widgets/attention.rs` and `src/widgets/tabs/grouped.rs`, with small hooks in upstream's
-files.
+that works, and document the fork here rather than in the README, which only has a short summary at the top. The
+fork's code is in `src/attention.rs`, `src/tab_groups.rs`, `src/widgets/attention.rs` and
+`src/widgets/tabs/grouped.rs`, with small hooks in upstream's files.
 
 ## Development
 

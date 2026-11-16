@@ -1,8 +1,9 @@
 <h1 align="center">ade-zjstatus</h1>
 
 <p align="center">
-  A fork of <a href="https://github.com/dj95/zjstatus">zjstatus & zjframes</a>, a configurable and themable statusbar for zellij,
-  with <a href="./FORK.md">agent status icons and tab groups</a>. Needs Zellij 0.46 or newer.
+  A configurable statusbar for <a href="https://zellij.dev">Zellij</a> that shows what the AI coding agents in your tabs
+  are doing (Claude Code, OpenCode and others) and groups your tabs. A fork of
+  <a href="https://github.com/dj95/zjstatus">zjstatus & zjframes</a> that keeps everything they do. Needs Zellij 0.46 or newer.
   <br><br>
   <a href="https://github.com/ag14774/ade-zjstatus/actions/workflows/lint.yml">
     <img alt="clippy check" src="https://github.com/ag14774/ade-zjstatus/actions/workflows/lint.yml/badge.svg" />
@@ -21,6 +22,24 @@
   As an addition, this repository contains *zjframes* which can be used to toggle pane frames based on different
   conditions even without loading *zjstatus*, e.g. when using the default status bars.
 </p>
+
+![The tab bar with agent status icons and tab groups](./assets/tab-groups.png)
+
+## ✨ What this fork adds
+
+- **Agent status icons.** Each tab shows what the agents and commands in it are doing: working, waiting for you, done
+  or failed, with icons and colours you choose. The bar can also show the totals for the whole session. Agents report
+  their status with the [OSC 7501](https://mitchellh.com/writing/program-status-osc7501) protocol (Claude Code and
+  OpenCode do, for example), and Zellij adds some statuses of its own, such as a long shell command that finished.
+- **Tab groups.** Name tabs `prefix: name`, e.g. `api: auth` and `api: billing`, and they are grouped under `api`.
+  A group's tabs stay next to each other. Clicking a group's label collapses it to how many tabs it has and the
+  statuses in them, and keybindings can collapse or expand groups too.
+
+Existing zjstatus configs work unchanged: both features are off until you use them. [FORK.md](./FORK.md) documents
+them, and [examples/groups.kdl](./examples/groups.kdl) is a complete layout with the bar in the screenshot above.
+
+The name comes from *ade*, an agentic development environment with one Zellij tab per git worktree and a coding agent
+in each. This bar was made for it, but works in any Zellij setup.
 
 ![Screenshot of the statusbar](./assets/demo.png)
 
