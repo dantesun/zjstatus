@@ -38,8 +38,8 @@
 Existing zjstatus configs work unchanged: both features are off until you use them. [FORK.md](./FORK.md) documents
 them, and [examples/groups.kdl](./examples/groups.kdl) is a complete layout with the bar in the screenshot above.
 
-The name comes from *ade*, an agentic development environment with one Zellij tab per git worktree and a coding agent
-in each. This bar was made for it, but works in any Zellij setup.
+The name comes from [ade](https://github.com/ag14774/ade), an agentic development environment with one Zellij tab per
+git worktree and a coding agent in each. This bar was made for it, but works in any Zellij setup.
 
 ![Screenshot of the statusbar](./assets/demo.png)
 
