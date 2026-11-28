@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use zellij_tile::prelude::InputMode;
 
-use super::widget::{Click, ClickButton, Widget};
+use super::widget::{Click, Widget};
 use crate::{config::ZellijState, render::FormattedPart};
 
 

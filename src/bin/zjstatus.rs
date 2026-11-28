@@ -10,6 +10,7 @@ use zjstatus::{
     widgets::{
         command::{CommandResult, CommandWidget},
         datetime::DateTimeWidget,
+        attention::AttentionWidget,
         mode::ModeWidget,
         notification::NotificationWidget,
         pipe::PipeWidget,
@@ -416,6 +417,10 @@ fn register_widgets(configuration: &BTreeMap<String, String>) -> BTreeMap<String
     widget_map.insert(
         "notifications".to_owned(),
         Arc::new(NotificationWidget::new(configuration)),
+    );
+    widget_map.insert(
+        "attention".to_owned(),
+        Arc::new(AttentionWidget::new(configuration)),
     );
 
     tracing::debug!("registered widgets: {:?}", widget_map.keys());

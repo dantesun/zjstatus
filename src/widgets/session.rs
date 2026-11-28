@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::{
     config::ZellijState,
-    widgets::widget::{Click, ClickButton, Widget},
+    widgets::widget::{Click, Widget},
 };
 
 pub struct SessionWidget {}

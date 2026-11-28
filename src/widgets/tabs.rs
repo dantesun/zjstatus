@@ -7,7 +7,7 @@ use zellij_tile::{
 };
 
 use super::widget::{Click, ClickButton, Widget};
-use crate::{config::ZellijState, render::FormattedPart};
+use crate::{attention::AttentionConfig, config::ZellijState, render::FormattedPart};
 
 
 pub struct TabsWidget {
@@ -30,6 +30,7 @@ pub struct TabsWidget {
     tab_truncate_start_format: Vec<FormattedPart>,
     tab_truncate_end_format: Vec<FormattedPart>,
     tab_zero_based_index: bool,
+    attention: AttentionConfig,
 }
 
 impl TabsWidget {
@@ -127,6 +128,7 @@ impl TabsWidget {
             tab_truncate_start_format,
             tab_truncate_end_format,
             tab_zero_based_index,
+            attention: AttentionConfig::new(config),
         }
     }
 }
@@ -357,7 +359,11 @@ impl TabsWidget {
 
             content = self.replace_indicators(content, tab, panes);
 
-            output = format!("{}{}", output, f.format_string(&content));
+            // {attention} / {attention_counts}：zellij 0.46 的 OSC 7501 程序状态
+            let rendered = self
+                .attention
+                .render(f, &content, || self.attention.tab_counts(tab, panes));
+            output = format!("{}{}", output, rendered);
         }
 
         output.to_owned()

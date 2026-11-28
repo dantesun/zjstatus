@@ -4,7 +4,7 @@ use zellij_tile::shim::next_swap_layout;
 use crate::render::FormattedPart;
 use crate::{
     config::ZellijState,
-    widgets::widget::{Click, ClickButton, Widget},
+    widgets::widget::{Click, Widget},
 };
 
 pub struct SwapLayoutWidget {

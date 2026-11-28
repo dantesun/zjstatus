@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::render::{FormattedPart, formatted_parts_from_string_cached};
 
-use super::widget::{Click, ClickButton, Widget};
+use super::widget::{Click, Widget};
 
 lazy_static! {
     static ref PIPE_REGEX: Regex = Regex::new("_[a-zA-Z0-9]+$").unwrap();

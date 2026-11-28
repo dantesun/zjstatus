@@ -5,7 +5,7 @@ use chrono::{DateTime, Local};
 use crate::render::FormattedPart;
 use crate::{
     config::ZellijState,
-    widgets::widget::{Click, ClickButton, Widget},
+    widgets::widget::{Click, Widget},
 };
 
 #[derive(Clone, Debug, Default)]

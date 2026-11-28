@@ -16,7 +16,7 @@ use crate::render::{FormattedPart, formatted_parts_from_string_cached};
 
 use crate::{
     config::ZellijState,
-    widgets::widget::{Click, ClickButton, Widget},
+    widgets::widget::{Click, Widget},
 };
 
 pub const TIMESTAMP_FORMAT: &str = "%s";
