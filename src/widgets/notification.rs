@@ -3,7 +3,10 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Local};
 
 use crate::render::FormattedPart;
-use crate::{config::ZellijState, widgets::widget::Widget};
+use crate::{
+    config::ZellijState,
+    widgets::widget::{Click, Widget},
+};
 
 #[derive(Clone, Debug, Default)]
 pub struct Message {
@@ -74,5 +77,5 @@ impl Widget for NotificationWidget {
         output.to_owned()
     }
 
-    fn process_click(&self, _name: &str, _state: &ZellijState, _pos: usize) {}
+    fn process_click(&self, _name: &str, _state: &ZellijState, _click: Click) {}
 }

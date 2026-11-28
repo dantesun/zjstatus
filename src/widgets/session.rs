@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
-use crate::{config::ZellijState, widgets::widget::Widget};
+use crate::{
+    config::ZellijState,
+    widgets::widget::{Click, Widget},
+};
 
 pub struct SessionWidget {}
 
@@ -18,5 +21,5 @@ impl Widget for SessionWidget {
         }
     }
 
-    fn process_click(&self, _name: &str, _state: &ZellijState, _pos: usize) {}
+    fn process_click(&self, _name: &str, _state: &ZellijState, _click: Click) {}
 }

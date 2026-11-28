@@ -11,7 +11,7 @@ use crate::{
     tab_groups::{self, CollapseMode, Group, GroupsConfig, Item},
 };
 
-use super::TabsWidget;
+use super::{super::widget::{Click, ClickButton}, TabsWidget};
 
 pub(super) struct GroupFormats {
     config: GroupsConfig,
@@ -76,14 +76,29 @@ impl TabsWidget {
         &self,
         groups: &GroupFormats,
         state: &ZellijState,
-        pos: usize,
+        click: Click,
     ) {
-        match self.clicked(groups, state, pos) {
+        match self.clicked(groups, state, click.position) {
             Some(Action::Switch(position)) => {
-                #[cfg(all(not(feature = "bench"), not(test)))]
-                zellij_tile::prelude::switch_tab_to(position as u32 + 1);
-                #[cfg(any(feature = "bench", test))]
-                let _ = position;
+                match click.button {
+                    ClickButton::Left => {
+                        #[cfg(all(not(feature = "bench"), not(test)))]
+                        zellij_tile::prelude::switch_tab_to(position as u32 + 1);
+                        #[cfg(any(feature = "bench", test))]
+                        let _ = position;
+                    }
+                    // 右键：原生 tab 上下文菜单
+                    ClickButton::Right => {
+                        #[cfg(all(not(feature = "bench"), not(test)))]
+                        zellij_tile::prelude::open_context_menu(
+                            zellij_tile::prelude::ContextMenuTarget::Tab(position),
+                            click.line,
+                            click.position,
+                        );
+                        #[cfg(any(feature = "bench", test))]
+                        let _ = position;
+                    }
+                }
             }
             Some(Action::Toggle(group)) => {
                 let collapsed = self.is_collapsed(groups, &group, state, false);

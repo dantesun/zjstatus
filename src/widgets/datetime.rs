@@ -5,7 +5,10 @@ use chrono_tz::Tz;
 
 use crate::render::FormattedPart;
 
-use crate::{config::ZellijState, widgets::widget::Widget};
+use crate::{
+    config::ZellijState,
+    widgets::widget::{Click, Widget},
+};
 
 pub struct DateTimeWidget {
     format: String,
@@ -105,5 +108,5 @@ impl Widget for DateTimeWidget {
             })
     }
 
-    fn process_click(&self, _name: &str, _state: &ZellijState, _pos: usize) {}
+    fn process_click(&self, _name: &str, _state: &ZellijState, _click: Click) {}
 }

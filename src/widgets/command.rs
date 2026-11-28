@@ -14,7 +14,10 @@ use zellij_tile::shim::{run_command, run_command_with_env_variables_and_cwd};
 
 use crate::render::{FormattedPart, formatted_parts_from_string_cached};
 
-use crate::{config::ZellijState, widgets::widget::Widget};
+use crate::{
+    config::ZellijState,
+    widgets::widget::{Click, Widget},
+};
 
 pub const TIMESTAMP_FORMAT: &str = "%s";
 
@@ -142,7 +145,7 @@ impl Widget for CommandWidget {
         }
     }
 
-    fn process_click(&self, name: &str, _state: &ZellijState, _pos: usize) {
+    fn process_click(&self, name: &str, _state: &ZellijState, _click: Click) {
         let command_config = match self.config.get(name) {
             Some(cc) => cc,
             None => {

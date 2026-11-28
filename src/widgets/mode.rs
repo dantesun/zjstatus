@@ -4,7 +4,7 @@ use zellij_tile::prelude::InputMode;
 
 use crate::{config::ZellijState, render::FormattedPart};
 
-use super::widget::Widget;
+use super::widget::{Click, ClickButton, Widget};
 
 #[derive(Debug)]
 pub struct ModeWidget {
@@ -139,7 +139,7 @@ impl Widget for ModeWidget {
             })
     }
 
-    fn process_click(&self, _name: &str, _state: &ZellijState, _pos: usize) {}
+    fn process_click(&self, _name: &str, _state: &ZellijState, _click: Click) {}
 }
 
 impl ModeWidget {

@@ -6,7 +6,7 @@ use crate::{
     render::FormattedPart,
 };
 
-use super::widget::Widget;
+use super::widget::{Click, ClickButton, Widget};
 
 /// `{attention}`: how many panes of the whole session have each status, e.g.
 /// "●1 ◐3". Empty when there is nothing to show.
@@ -50,7 +50,7 @@ impl Widget for AttentionWidget {
             .collect()
     }
 
-    fn process_click(&self, _name: &str, _state: &ZellijState, _pos: usize) {}
+    fn process_click(&self, _name: &str, _state: &ZellijState, _click: Click) {}
 }
 
 #[cfg(test)]
