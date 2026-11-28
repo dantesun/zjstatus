@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 
 use zellij_tile::prelude::InputMode;
 
+use super::widget::{Click, ClickButton, Widget};
 use crate::{config::ZellijState, render::FormattedPart};
 
-use super::widget::Widget;
 
 #[derive(Debug)]
 pub struct ModeWidget {
@@ -139,7 +139,7 @@ impl Widget for ModeWidget {
             })
     }
 
-    fn process_click(&self, _name: &str, _state: &ZellijState, _pos: usize) {}
+    fn process_click(&self, _name: &str, _state: &ZellijState, _click: Click) {}
 }
 
 impl ModeWidget {
@@ -153,7 +153,7 @@ impl ModeWidget {
             InputMode::Scroll => &self.scroll_format,
             InputMode::EnterSearch => &self.enter_search_format,
             InputMode::Search => &self.search_format,
-            InputMode::RenameTab => &self.rename_tab_format,
+            InputMode::RenameTab | InputMode::RenameSession => &self.rename_tab_format,
             InputMode::RenamePane => &self.rename_pane_format,
             InputMode::Session => &self.session_format,
             InputMode::Move => &self.move_format,

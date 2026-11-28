@@ -2,7 +2,10 @@ use std::collections::BTreeMap;
 use zellij_tile::shim::next_swap_layout;
 
 use crate::render::FormattedPart;
-use crate::{config::ZellijState, widgets::widget::Widget};
+use crate::{
+    config::ZellijState,
+    widgets::widget::{Click, ClickButton, Widget},
+};
 
 pub struct SwapLayoutWidget {
     format: Vec<FormattedPart>,
@@ -66,7 +69,7 @@ impl Widget for SwapLayoutWidget {
         output
     }
 
-    fn process_click(&self, _name: &str, _state: &ZellijState, _pos: usize) {
+    fn process_click(&self, _name: &str, _state: &ZellijState, _click: Click) {
         next_swap_layout()
     }
 }

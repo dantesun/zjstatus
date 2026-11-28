@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::render::{FormattedPart, formatted_parts_from_string_cached};
 
-use super::widget::Widget;
+use super::widget::{Click, ClickButton, Widget};
 
 lazy_static! {
     static ref PIPE_REGEX: Regex = Regex::new("_[a-zA-Z0-9]+$").unwrap();
@@ -85,7 +85,7 @@ impl Widget for PipeWidget {
         }
     }
 
-    fn process_click(&self, _name: &str, _state: &crate::config::ZellijState, _pos: usize) {}
+    fn process_click(&self, _name: &str, _state: &crate::config::ZellijState, _click: Click) {}
 }
 
 fn render_dynamic_formatted_content(content: &str, config: &BTreeMap<String, String>) -> String {

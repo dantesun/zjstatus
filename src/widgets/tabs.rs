@@ -2,12 +2,13 @@ use std::{cmp, collections::BTreeMap};
 
 use zellij_tile::{
     prelude::{InputMode, ModeInfo, PaneInfo, PaneManifest, TabInfo},
+    prelude::{open_context_menu, ContextMenuTarget},
     shim::switch_tab_to,
 };
 
+use super::widget::{Click, ClickButton, Widget};
 use crate::{config::ZellijState, render::FormattedPart};
 
-use super::widget::Widget;
 
 pub struct TabsWidget {
     active_tab_format: Vec<FormattedPart>,
@@ -178,7 +179,7 @@ impl Widget for TabsWidget {
         output
     }
 
-    fn process_click(&self, _name: &str, state: &ZellijState, pos: usize) {
+    fn process_click(&self, _name: &str, state: &ZellijState, click: Click) {
         let mut offset = 0;
         let mut counter = 0;
 
@@ -203,7 +204,7 @@ impl Widget for TabsWidget {
 
                 offset += console::measure_text_width(&f.format_string(&content));
 
-                if pos <= offset {
+                if click.position <= offset {
                     switch_tab_to(active_pos.saturating_sub(1) as u32);
                 }
             }
@@ -223,8 +224,16 @@ impl Widget for TabsWidget {
 
             let content_len = console::measure_text_width(&rendered_content);
 
-            if pos > offset && pos < offset + content_len {
-                switch_tab_to(tab.position as u32 + 1);
+            if click.position > offset && click.position < offset + content_len {
+                match click.button {
+                    ClickButton::Left => switch_tab_to(tab.position as u32 + 1),
+                    // 右键：弹出 zellij 原生的 tab 上下文菜单（Rename tab / Close tab …）
+                    ClickButton::Right => open_context_menu(
+                        ContextMenuTarget::Tab(tab.position),
+                        click.line,
+                        click.position,
+                    ),
+                }
 
                 break;
             }
@@ -242,7 +251,7 @@ impl Widget for TabsWidget {
 
                 offset += console::measure_text_width(&f.format_string(&content));
 
-                if pos <= offset {
+                if click.position <= offset {
                     switch_tab_to(cmp::min(active_pos + 1, state.tabs.len()) as u32);
                 }
             }

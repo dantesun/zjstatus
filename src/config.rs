@@ -7,7 +7,10 @@ use zellij_tile::prelude::*;
 use crate::{
     border::{BorderConfig, BorderPosition, parse_border_config},
     render::FormattedPart,
-    widgets::{command::CommandResult, notification, widget::Widget},
+    widgets::{
+        command::CommandResult, notification,
+        widget::{Click, ClickButton, Widget},
+    },
 };
 use chrono::{DateTime, Local};
 
@@ -183,17 +186,20 @@ impl ModuleConfig {
         mouse: Mouse,
         widget_map: BTreeMap<String, Arc<dyn Widget>>,
     ) {
-        let click_pos = match mouse {
+        let (click_pos, click_line, click_button) = match mouse {
             Mouse::ScrollUp(_) => return,
             Mouse::ScrollDown(_) => return,
             Mouse::ScrollLeft(_) => return,
             Mouse::ScrollRight(_) => return,
-            Mouse::LeftClick(_, y) => y,
-            Mouse::RightClick(_, y) => y,
-            Mouse::Hold(_, y) => y,
-            Mouse::Release(_, y) => y,
+            Mouse::LeftClick(line, column) => (column, line.max(0) as usize, ClickButton::Left),
+            Mouse::RightClick(line, column) => (column, line.max(0) as usize, ClickButton::Right),
+            // 按住/松开不再当作新的点击：否则右键松开会被当左键，把 Tab 切走。
+            Mouse::Hold(_, _) => return,
+            Mouse::Release(_, _) => return,
             Mouse::Hover(_, _) => return,
+            Mouse::DoubleClick(_, _) => return,
         };
+        let click = Click { position: 0, line: click_line, button: click_button };
 
         let output_left = self.left_parts.iter_mut().fold("".to_owned(), |acc, part| {
             format!(
@@ -232,7 +238,7 @@ impl ModuleConfig {
 
         let mut offset = console::measure_text_width(&output_left);
 
-        self.process_widget_click(click_pos, &self.left_parts, &widget_map, &state, 0);
+        self.process_widget_click(click_pos, click, &self.left_parts, &widget_map, &state, 0);
 
         if click_pos <= offset {
             return;
@@ -248,6 +254,7 @@ impl ModuleConfig {
 
             offset += self.process_widget_click(
                 click_pos,
+                click,
                 &self.center_parts,
                 &widget_map,
                 &state,
@@ -271,12 +278,13 @@ impl ModuleConfig {
             ));
         }
 
-        self.process_widget_click(click_pos, &self.right_parts, &widget_map, &state, offset);
+        self.process_widget_click(click_pos, click, &self.right_parts, &widget_map, &state, offset);
     }
 
     fn process_widget_click(
         &self,
         click_pos: usize,
+        click: Click,
         widgets: &[FormattedPart],
         widget_map: &BTreeMap<String, Arc<dyn Widget>>,
         state: &ZellijState,
@@ -328,7 +336,14 @@ impl ModuleConfig {
                 continue;
             }
 
-            wid.process_click(widget_key, state, click_pos - (pos + offset));
+            wid.process_click(
+                widget_key,
+                state,
+                Click {
+                    position: click_pos - (pos + offset),
+                    ..click
+                },
+            );
         }
 
         console::measure_text_width(&rendered_output)
