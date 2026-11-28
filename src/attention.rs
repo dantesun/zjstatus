@@ -166,7 +166,18 @@ impl AttentionConfig {
         tab: &TabInfo,
         panes: &PaneManifest,
         agent: &BTreeMap<u32, AgentReport>,
+        agent_tabs: &BTreeMap<usize, AgentReport>,
     ) -> AttentionCounts {
+        // Tab 级上报优先：直接把该 Tab 的状态覆盖成上报值，
+        // 不依赖 pane 清单，也不受 zellij 计数是否陈旧的影响
+        if let Some(report) = agent_tabs.get(&tab.position) {
+            let mut counts = AttentionCounts::default();
+            if let Some(status) = report.status {
+                add_one(&mut counts, status);
+            }
+            return counts;
+        }
+
         let mut counts = self.tab_counts(tab, panes);
         let tab_panes = panes.panes.get(&tab.position).cloned().unwrap_or_default();
 
@@ -191,10 +202,11 @@ impl AttentionConfig {
         tabs: impl IntoIterator<Item = &'a TabInfo>,
         panes: &PaneManifest,
         agent: &BTreeMap<u32, AgentReport>,
+        agent_tabs: &BTreeMap<usize, AgentReport>,
     ) -> AttentionCounts {
         let mut total = AttentionCounts::default();
         for tab in tabs {
-            total.merge(&self.tab_counts_with_agent(tab, panes, agent));
+            total.merge(&self.tab_counts_with_agent(tab, panes, agent, agent_tabs));
         }
         total
     }
