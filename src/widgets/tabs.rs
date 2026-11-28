@@ -154,7 +154,7 @@ impl Widget for TabsWidget {
         }
 
         for tab in &tabs {
-            let content = self.render_tab(tab, &state.panes, &state.mode);
+            let content = self.render_tab(tab, &state.panes, &state.mode, &state.agent);
             counter += 1;
 
             output = format!("{}{}", output, content);
@@ -215,7 +215,7 @@ impl Widget for TabsWidget {
         for tab in &tabs {
             counter += 1;
 
-            let mut rendered_content = self.render_tab(tab, &state.panes, &state.mode);
+            let mut rendered_content = self.render_tab(tab, &state.panes, &state.mode, &state.agent);
 
             if counter < tabs.len()
                 && let Some(sep) = &self.separator
@@ -307,7 +307,13 @@ impl TabsWidget {
         &self.normal_tab_format
     }
 
-    fn render_tab(&self, tab: &TabInfo, panes: &PaneManifest, mode: &ModeInfo) -> String {
+    fn render_tab(
+        &self,
+        tab: &TabInfo,
+        panes: &PaneManifest,
+        mode: &ModeInfo,
+        agent: &std::collections::BTreeMap<u32, crate::attention::AgentReport>,
+    ) -> String {
         let formatters = self.select_format(tab, mode);
         let mut output = "".to_owned();
 
@@ -360,9 +366,9 @@ impl TabsWidget {
             content = self.replace_indicators(content, tab, panes);
 
             // {attention} / {attention_counts}：zellij 0.46 的 OSC 7501 程序状态
-            let rendered = self
-                .attention
-                .render(f, &content, || self.attention.tab_counts(tab, panes));
+            let rendered = self.attention.render(f, &content, || {
+                self.attention.tab_counts_with_agent(tab, panes, agent)
+            });
             output = format!("{}{}", output, rendered);
         }
 

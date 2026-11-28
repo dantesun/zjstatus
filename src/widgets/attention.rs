@@ -31,7 +31,9 @@ impl AttentionWidget {
 
 impl Widget for AttentionWidget {
     fn process(&self, _name: &str, state: &ZellijState) -> String {
-        let counts = self.config.total_counts(&state.tabs, &state.panes);
+        let counts = self
+            .config
+            .total_counts_with_agent(&state.tabs, &state.panes, &state.agent);
         let count_parts = self.config.counts(&counts);
         if count_parts.is_empty() {
             return "".to_owned();

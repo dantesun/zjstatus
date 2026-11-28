@@ -29,6 +29,8 @@ pub struct ZellijState {
     pub cache_mask: u8,
     pub focused_pane_id: Option<PaneId>,
     pub focused_pane_cwd: Option<std::path::PathBuf>,
+    /// pipe 通道自报的 pane 状态（`zjstatus::agent::<state>::<pane_id>`）
+    pub agent: BTreeMap<u32, crate::attention::AgentReport>,
 }
 
 #[derive(Clone, Debug, Ord, Eq, PartialEq, PartialOrd, Copy)]
