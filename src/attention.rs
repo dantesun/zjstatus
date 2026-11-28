@@ -44,24 +44,25 @@ pub enum Source {
 /// zellij 的 OSC 7501 只记 working / blocked，done 与 error 要由这条通道补上。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AgentReport {
-    pub status: AttentionStatus,
+    /// `None` 表示这个 pane 的状态被屏蔽（clear / idle）：图标消失而不是落回 zellij 的旧状态
+    pub status: Option<AttentionStatus>,
 }
 
 impl AgentReport {
-    /// 解析 pipe 里的状态名；`idle` / `clear` 表示清除。
-    pub fn from_state_name(name: &str) -> Option<Option<Self>> {
+    /// 解析 pipe 里的状态名；`idle` / `clear` 表示屏蔽这个 pane 的状态。
+    pub fn from_state_name(name: &str) -> Option<Self> {
         let status = match name {
-            "idle" | "clear" => return Some(None),
-            "working" => AttentionStatus::Working,
-            "blocked" | "needs_you" => AttentionStatus::NeedsYou,
-            "done" => AttentionStatus::Done,
-            "error" | "failed" => AttentionStatus::Failed,
-            "quiet" => AttentionStatus::Quiet,
-            "new_output" => AttentionStatus::NewOutput,
+            "idle" | "clear" => None,
+            "working" => Some(AttentionStatus::Working),
+            "blocked" | "needs_you" => Some(AttentionStatus::NeedsYou),
+            "done" => Some(AttentionStatus::Done),
+            "error" | "failed" => Some(AttentionStatus::Failed),
+            "quiet" => Some(AttentionStatus::Quiet),
+            "new_output" => Some(AttentionStatus::NewOutput),
             _ => return None,
         };
 
-        Some(Some(Self { status }))
+        Some(Self { status })
     }
 }
 
@@ -110,7 +111,16 @@ impl AttentionConfig {
     /// How many panes of the tab have each status.
     pub fn tab_counts(&self, tab: &TabInfo, panes: &PaneManifest) -> AttentionCounts {
         match self.source {
-            Source::All => tab.attention.counts,
+            Source::All => {
+                // 用 pane 自己上报的状态现算，不依赖 TabInfo 里可能过期的 counts
+                let mut counts = AttentionCounts::default();
+                for pane in panes.panes.get(&tab.position).into_iter().flatten() {
+                    if !pane.is_plugin {
+                        counts.add(&pane.attention);
+                    }
+                }
+                counts
+            }
             Source::ProgramStatus => {
                 let mut counts = AttentionCounts::default();
                 for pane in panes.panes.get(&tab.position).into_iter().flatten() {
@@ -152,9 +162,12 @@ impl AttentionConfig {
             let Some(report) = agent.get(&pane.id) else {
                 continue;
             };
-            // zellij 自己给这个 pane 记的状态先扣掉，再由 pipe 状态顶替
+            // zellij 自己给这个 pane 记的状态先扣掉，再由 pipe 状态顶替；
+            // status 为 None 时只扣除、不添加 —— 图标就此消失
             subtract_one(&mut counts, pane.attention.status);
-            add_one(&mut counts, report.status);
+            if let Some(status) = report.status {
+                add_one(&mut counts, status);
+            }
         }
 
         counts
@@ -496,7 +509,11 @@ mod test {
             (program.needs_you, program.working, program.done),
             (1, 1, 0)
         );
-        assert_eq!(all, counts(0, 0, 3, 3));
+        assert_eq!(
+            (all.needs_you, all.working, all.done, all.muted),
+            (1, 1, 1, 1),
+            "without a source filter every pane counts, muted ones included as muted",
+        );
     }
 
     #[test]

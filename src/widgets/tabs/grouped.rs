@@ -405,9 +405,13 @@ fn window(len: usize, active: Option<usize>, max: Option<usize>) -> (usize, usiz
 
 #[cfg(test)]
 mod test {
+    use std::collections::HashMap;
+
     use super::*;
     use crate::{tab_groups::CollapseState, widgets::widget::Widget};
-    use zellij_tile::prelude::{ModeInfo, TabAttention};
+    use zellij_tile::prelude::{
+        AttentionStatus, ModeInfo, PaneAttention, PaneInfo, PaneManifest,
+    };
 
     fn widget(extra: &[(&str, &str)]) -> TabsWidget {
         let mut config: BTreeMap<String, String> = [
@@ -429,32 +433,40 @@ mod test {
     }
 
     /// Tabs from names; `*` marks the active tab and a trailing `~` a
-    /// working pane.
+    /// working pane. Attention is fed through the pane manifest, which is what
+    /// the widget counts from.
     fn state(names: &[&str]) -> ZellijState {
-        let tabs = names
-            .iter()
-            .enumerate()
-            .map(|(position, name)| {
-                let working = name.ends_with('~');
-                let name = name.trim_end_matches('~');
-                TabInfo {
+        let mut panes: HashMap<usize, Vec<PaneInfo>> = HashMap::new();
+        let mut tabs = Vec::new();
+        for (position, name) in names.iter().enumerate() {
+            let working = name.ends_with('~');
+            let name = name.trim_end_matches('~');
+            if working {
+                panes.insert(
                     position,
-                    tab_id: position,
-                    active: name.ends_with('*'),
-                    name: name.trim_end_matches('*').to_owned(),
-                    attention: TabAttention {
-                        counts: AttentionCounts {
-                            working: working as usize,
-                            ..AttentionCounts::default()
+                    vec![PaneInfo {
+                        attention: PaneAttention {
+                            status: AttentionStatus::Working,
+                            ..PaneAttention::default()
                         },
-                        ..TabAttention::default()
-                    },
-                    ..TabInfo::default()
-                }
-            })
-            .collect();
+                        ..PaneInfo::default()
+                    }],
+                );
+            }
+            tabs.push(TabInfo {
+                position,
+                tab_id: position,
+                active: name.ends_with('*'),
+                name: name.trim_end_matches('*').to_owned(),
+                ..TabInfo::default()
+            });
+        }
         ZellijState {
             tabs,
+            panes: PaneManifest {
+                panes,
+                ..PaneManifest::default()
+            },
             ..ZellijState::default()
         }
     }
