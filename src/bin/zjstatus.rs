@@ -120,6 +120,7 @@ impl ZellijPlugin for State {
             focused_pane_id: None,
             focused_pane_cwd: None,
             tab_groups: Default::default(),
+            agent: BTreeMap::new(),
         };
     }
 
@@ -318,6 +319,17 @@ impl State {
 
                 self.state.panes = pane_info;
                 self.state.cache_mask = UpdateEventMask::Tab as u8;
+
+                // pane 关掉后，它的 agent 状态不该继续挂在 Tab 上
+                let live: Vec<u32> = self
+                    .state
+                    .panes
+                    .panes
+                    .values()
+                    .flatten()
+                    .map(|pane| pane.id)
+                    .collect();
+                self.state.agent.retain(|pane_id, _| live.contains(pane_id));
 
                 self.update_focused_pane();
 

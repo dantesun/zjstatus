@@ -40,6 +40,31 @@ pub enum Source {
     ProgramStatus,
 }
 
+/// 一个 pane 通过 pipe 通道自报的状态（`zjstatus::agent::<state>::<pane_id>`）。
+/// zellij 的 OSC 7501 只记 working / blocked，done 与 error 要由这条通道补上。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AgentReport {
+    pub status: AttentionStatus,
+}
+
+impl AgentReport {
+    /// 解析 pipe 里的状态名；`idle` / `clear` 表示清除。
+    pub fn from_state_name(name: &str) -> Option<Option<Self>> {
+        let status = match name {
+            "idle" | "clear" => return Some(None),
+            "working" => AttentionStatus::Working,
+            "blocked" | "needs_you" => AttentionStatus::NeedsYou,
+            "done" => AttentionStatus::Done,
+            "error" | "failed" => AttentionStatus::Failed,
+            "quiet" => AttentionStatus::Quiet,
+            "new_output" => AttentionStatus::NewOutput,
+            _ => return None,
+        };
+
+        Some(Some(Self { status }))
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct AttentionConfig {
     icons: Vec<(AttentionStatus, Vec<FormattedPart>)>,
@@ -108,6 +133,43 @@ impl AttentionConfig {
         let mut total = AttentionCounts::default();
         for tab in tabs {
             total.merge(&self.tab_counts(tab, panes));
+        }
+        total
+    }
+
+    /// 一个 Tab 的计数：zellij 自己的 counts + pipe 通道上报的状态。
+    /// pipe 状态的 pane 会先从 zellij 的对应桶里扣掉一个，避免同一个 pane 被计两次。
+    pub fn tab_counts_with_agent(
+        &self,
+        tab: &TabInfo,
+        panes: &PaneManifest,
+        agent: &BTreeMap<u32, AgentReport>,
+    ) -> AttentionCounts {
+        let mut counts = self.tab_counts(tab, panes);
+        let tab_panes = panes.panes.get(&tab.position).cloned().unwrap_or_default();
+
+        for pane in tab_panes.iter().filter(|pane| !pane.is_plugin) {
+            let Some(report) = agent.get(&pane.id) else {
+                continue;
+            };
+            // zellij 自己给这个 pane 记的状态先扣掉，再由 pipe 状态顶替
+            subtract_one(&mut counts, pane.attention.status);
+            add_one(&mut counts, report.status);
+        }
+
+        counts
+    }
+
+    /// 全会话合计（含 pipe 通道状态）。
+    pub fn total_counts_with_agent<'a>(
+        &self,
+        tabs: impl IntoIterator<Item = &'a TabInfo>,
+        panes: &PaneManifest,
+        agent: &BTreeMap<u32, AgentReport>,
+    ) -> AttentionCounts {
+        let mut total = AttentionCounts::default();
+        for tab in tabs {
+            total.merge(&self.tab_counts_with_agent(tab, panes, agent));
         }
         total
     }
@@ -451,4 +513,26 @@ mod test {
         );
         assert_eq!(split_tokens("", &["{x}"]), vec![]);
     }
+}
+
+/// 给某个状态桶加一。
+fn add_one(counts: &mut AttentionCounts, status: AttentionStatus) {
+    bucket_mut(counts, status).map(|slot| *slot += 1);
+}
+
+/// 给某个状态桶减一（不小于零）。
+fn subtract_one(counts: &mut AttentionCounts, status: AttentionStatus) {
+    bucket_mut(counts, status).map(|slot| *slot = slot.saturating_sub(1));
+}
+
+fn bucket_mut(counts: &mut AttentionCounts, status: AttentionStatus) -> Option<&mut usize> {
+    Some(match status {
+        AttentionStatus::NeedsYou => &mut counts.needs_you,
+        AttentionStatus::Failed => &mut counts.failed,
+        AttentionStatus::Done => &mut counts.done,
+        AttentionStatus::Working => &mut counts.working,
+        AttentionStatus::Quiet => &mut counts.quiet,
+        AttentionStatus::NewOutput => &mut counts.new_output,
+        AttentionStatus::Idle => return None,
+    })
 }
