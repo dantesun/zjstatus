@@ -73,7 +73,7 @@ fn process_line(state: &mut ZellijState, line: &str) -> bool {
                 return false;
             }
 
-            if agent_status(state, parts[2], parts.get(3).and_then(|id| id.trim().parse().ok())) {
+            if agent_status(state, parts[2], parts.get(3).map(|id| id.trim())) {
                 should_render = true;
             }
         }
@@ -96,13 +96,23 @@ fn process_line(state: &mut ZellijState, line: &str) -> bool {
 ///
 /// `zjstatus::agent::working::12` 或省略 pane id（默认当前焦点 pane）：
 /// `zjstatus::agent::done`。状态名见 `AgentReport::from_state_name`。
-fn agent_status(state: &mut ZellijState, name: &str, pane_id: Option<u32>) -> bool {
+fn agent_status(state: &mut ZellijState, name: &str, target: Option<&str>) -> bool {
     let Some(parsed) = crate::attention::AgentReport::from_state_name(name) else {
         tracing::debug!("unknown agent status {name}");
         return false;
     };
 
-    let Some(pane_id) = pane_id.or(state.focused_pane_id.map(pane_number)) else {
+    // `tab<N>`：直接按 Tab 记状态，不依赖 pane 清单（清单可能还没送到插件）
+    if let Some(tab) = target.and_then(|t| t.strip_prefix("tab")) {
+        if let Ok(position) = tab.parse::<usize>() {
+            let changed = state.agent_tabs.get(&position) != Some(&parsed);
+            state.agent_tabs.insert(position, parsed);
+            return changed;
+        }
+    }
+
+    let pane_target = target.and_then(|t| t.parse::<u32>().ok());
+    let Some(pane_id) = pane_target.or(state.focused_pane_id.map(pane_number)) else {
         tracing::debug!("no pane id for agent status {name}");
         return false;
     };
