@@ -110,26 +110,38 @@ impl AttentionConfig {
 
     /// How many panes of the tab have each status.
     pub fn tab_counts(&self, tab: &TabInfo, panes: &PaneManifest) -> AttentionCounts {
+        // zellij 自己在 TabInfo 里给出的计数始终并入：
+        // 插件刚加载 / 会话被恢复时拿不到 pane 清单，只靠清单会一直显示为空
+        let fallback = tab.attention.counts;
+        let Some(tab_panes) = panes.panes.get(&tab.position) else {
+            return fallback;
+        };
+        if tab_panes.is_empty() {
+            return fallback;
+        }
+
         match self.source {
             Source::All => {
                 // 用 pane 自己上报的状态现算，不依赖 TabInfo 里可能过期的 counts
                 let mut counts = AttentionCounts::default();
-                for pane in panes.panes.get(&tab.position).into_iter().flatten() {
+                for pane in tab_panes.iter() {
                     if !pane.is_plugin {
                         counts.add(&pane.attention);
                     }
                 }
+                merge_at_least(&mut counts, &fallback);
                 counts
             }
             Source::ProgramStatus => {
                 let mut counts = AttentionCounts::default();
-                for pane in panes.panes.get(&tab.position).into_iter().flatten() {
+                for pane in tab_panes.iter() {
                     if !pane.is_plugin
                         && pane.attention.source == Some(AttentionSource::ProgramStatus)
                     {
                         counts.add(&pane.attention);
                     }
                 }
+                merge_at_least(&mut counts, &fallback);
                 counts
             }
         }
@@ -482,10 +494,6 @@ mod test {
         let attention = AttentionConfig::new(&config(&[("attention_source", "program_status")]));
         let tab = TabInfo {
             position: 1,
-            attention: TabAttention {
-                counts: counts(0, 0, 3, 3),
-                ..TabAttention::default()
-            },
             ..TabInfo::default()
         };
         let mut muted = pane(4, AttentionStatus::NeedsYou, AttentionSource::ProgramStatus);
@@ -517,6 +525,25 @@ mod test {
     }
 
     #[test]
+    fn without_a_pane_manifest_the_tab_counts_are_used() {
+        let attention = AttentionConfig::new(&BTreeMap::new());
+        let tab = TabInfo {
+            position: 0,
+            attention: TabAttention {
+                counts: counts(0, 0, 3, 3),
+                ..TabAttention::default()
+            },
+            ..TabInfo::default()
+        };
+
+        // 插件刚加载 / 会话被恢复时拿不到 pane 清单，zellij 的计数是唯一来源
+        assert_eq!(
+            attention.tab_counts(&tab, &PaneManifest::default()),
+            counts(0, 0, 3, 3)
+        );
+    }
+
+    #[test]
     fn splits_text_and_tokens_in_order() {
         assert_eq!(
             split_tokens("a{x}{y}b{x}", &["{x}", "{y}"]),
@@ -533,6 +560,26 @@ mod test {
 }
 
 /// 给某个状态桶加一。
+/// 把 `other` 的计数并入 `target`，每个状态取较大值 —— 同一 pane 在两个来源
+/// 里各记一次时不会被算成两个。
+fn merge_at_least(target: &mut AttentionCounts, other: &AttentionCounts) {
+    for status in [
+        AttentionStatus::NeedsYou,
+        AttentionStatus::Failed,
+        AttentionStatus::Done,
+        AttentionStatus::Working,
+        AttentionStatus::Quiet,
+        AttentionStatus::NewOutput,
+    ] {
+        let (have, want) = (target.of(status), other.of(status));
+        if want > have
+            && let Some(slot) = bucket_mut(target, status)
+        {
+            *slot = want;
+        }
+    }
+}
+
 fn add_one(counts: &mut AttentionCounts, status: AttentionStatus) {
     bucket_mut(counts, status).map(|slot| *slot += 1);
 }
