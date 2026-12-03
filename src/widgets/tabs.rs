@@ -32,6 +32,7 @@ pub struct TabsWidget {
     tab_truncate_start_format: Vec<FormattedPart>,
     tab_truncate_end_format: Vec<FormattedPart>,
     tab_zero_based_index: bool,
+    tab_name_max_length: Option<usize>,
     groups: Option<grouped::GroupFormats>,
     attention: AttentionConfig,
 }
@@ -101,6 +102,14 @@ impl TabsWidget {
             None => false,
         };
 
+        // tab_name_max_length: maximum number of display columns for a tab name
+        // (0 / unset = no limit). Longer names are cut and end with an ellipsis so a
+        // single long name cannot push the whole bar off screen.
+        let tab_name_max_length = config
+            .get("tab_name_max_length")
+            .and_then(|length| length.parse::<usize>().ok())
+            .filter(|length| *length > 0);
+
         let separator = config
             .get("tab_separator")
             .map(|s| FormattedPart::from_format_string(s, config));
@@ -131,6 +140,7 @@ impl TabsWidget {
             tab_truncate_start_format,
             tab_truncate_end_format,
             tab_zero_based_index,
+            tab_name_max_length,
             groups: grouped::GroupFormats::new(config),
             attention: AttentionConfig::new(config),
         }
@@ -334,9 +344,10 @@ impl TabsWidget {
                 },
                 _name => tab.name.as_str(),
             };
+            let tab_name = self.truncate_tab_name(tab_name);
 
             if content.contains("{name}") {
-                content = content.replace("{name}", tab_name);
+                content = content.replace("{name}", tab_name.as_ref());
             }
 
             if content.contains("{index}") {
@@ -379,6 +390,17 @@ impl TabsWidget {
         }
 
         output.to_owned()
+    }
+
+    /// Cuts a tab name to `tab_name_max_length` display columns, ending with an
+    /// ellipsis when it does not fit. Unset or 0 returns the name untouched.
+    fn truncate_tab_name<'a>(&self, name: &'a str) -> std::borrow::Cow<'a, str> {
+        match self.tab_name_max_length {
+            Some(max) if console::measure_text_width(name) > max => {
+                console::truncate_str(name, max, "…")
+            }
+            _ => std::borrow::Cow::Borrowed(name),
+        }
     }
 
     fn replace_indicators(&self, content: String, tab: &TabInfo, panes: &PaneManifest) -> String {
@@ -865,5 +887,57 @@ mod test {
         let res = get_tab_window(&tabs, max_count);
 
         assert_eq!(res, expected);
+    }
+}
+
+#[cfg(test)]
+mod test_name_truncate {
+    use super::TabsWidget;
+    use std::collections::BTreeMap;
+
+    fn widget(config: &[(&str, &str)]) -> TabsWidget {
+        let map: BTreeMap<String, String> = config
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        TabsWidget::new(&map)
+    }
+
+    #[test]
+    fn truncates_long_names_with_ellipsis() {
+        let tabs = widget(&[("tab_name_max_length", "8")]);
+        assert_eq!(tabs.truncate_tab_name("abcdefghij").as_ref(), "abcdefg…");
+    }
+
+    #[test]
+    fn keeps_names_within_the_limit() {
+        let tabs = widget(&[("tab_name_max_length", "8")]);
+        assert_eq!(tabs.truncate_tab_name("abcdefgh").as_ref(), "abcdefgh");
+        assert_eq!(tabs.truncate_tab_name("abc").as_ref(), "abc");
+    }
+
+    #[test]
+    fn no_limit_by_default() {
+        let tabs = widget(&[]);
+        let long = "x".repeat(200);
+        assert_eq!(tabs.truncate_tab_name(&long).as_ref(), long);
+    }
+
+    #[test]
+    fn zero_disables_the_limit() {
+        let tabs = widget(&[("tab_name_max_length", "0")]);
+        let long = "x".repeat(200);
+        assert_eq!(tabs.truncate_tab_name(&long).as_ref(), long);
+    }
+
+    #[test]
+    fn measures_display_columns_not_chars() {
+        let tabs = widget(&[("tab_name_max_length", "6")]);
+        let out = tabs.truncate_tab_name("中文中文中文").into_owned();
+        assert!(
+            console::measure_text_width(&out) <= 6,
+            "width of {out:?} should fit in 6 columns"
+        );
+        assert!(out.ends_with('…'));
     }
 }
