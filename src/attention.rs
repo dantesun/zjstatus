@@ -166,7 +166,18 @@ impl AttentionConfig {
         tab: &TabInfo,
         panes: &PaneManifest,
         agent: &BTreeMap<u32, AgentReport>,
+        agent_tabs: &BTreeMap<usize, AgentReport>,
     ) -> AttentionCounts {
+        // Tab 级上报优先：直接把该 Tab 的状态覆盖成上报值，
+        // 不依赖 pane 清单，也不受 zellij 计数是否陈旧的影响
+        if let Some(report) = agent_tabs.get(&tab.position) {
+            let mut counts = AttentionCounts::default();
+            if let Some(status) = report.status {
+                add_one(&mut counts, status);
+            }
+            return counts;
+        }
+
         let mut counts = self.tab_counts(tab, panes);
         let tab_panes = panes.panes.get(&tab.position).cloned().unwrap_or_default();
 
@@ -191,10 +202,11 @@ impl AttentionConfig {
         tabs: impl IntoIterator<Item = &'a TabInfo>,
         panes: &PaneManifest,
         agent: &BTreeMap<u32, AgentReport>,
+        agent_tabs: &BTreeMap<usize, AgentReport>,
     ) -> AttentionCounts {
         let mut total = AttentionCounts::default();
         for tab in tabs {
-            total.merge(&self.tab_counts_with_agent(tab, panes, agent));
+            total.merge(&self.tab_counts_with_agent(tab, panes, agent, agent_tabs));
         }
         total
     }
@@ -522,6 +534,40 @@ mod test {
             (1, 1, 1, 1),
             "without a source filter every pane counts, muted ones included as muted",
         );
+    }
+
+    #[test]
+    fn a_tab_scoped_report_wins_over_every_pane() {
+        let attention = AttentionConfig::new(&BTreeMap::new());
+        let tab = TabInfo {
+            position: 0,
+            attention: TabAttention {
+                counts: counts(0, 0, 0, 2),
+                ..TabAttention::default()
+            },
+            ..TabInfo::default()
+        };
+        let report = AgentReport::from_state_name("done").unwrap();
+        let agent_tabs = BTreeMap::from([(0, report)]);
+
+        // 没有 pane 清单也照样生效：Tab 级上报直接覆盖该 Tab 的状态
+        let counts = attention.tab_counts_with_agent(
+            &tab,
+            &PaneManifest::default(),
+            &BTreeMap::new(),
+            &agent_tabs,
+        );
+        assert_eq!((counts.done, counts.working), (1, 0));
+
+        let cleared = AgentReport::from_state_name("clear").unwrap();
+        let agent_tabs = BTreeMap::from([(0, cleared)]);
+        let counts = attention.tab_counts_with_agent(
+            &tab,
+            &PaneManifest::default(),
+            &BTreeMap::new(),
+            &agent_tabs,
+        );
+        assert_eq!(counts.working, 0, "clear suppresses the whole tab");
     }
 
     #[test]

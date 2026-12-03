@@ -120,6 +120,7 @@ impl ZellijPlugin for State {
             focused_pane_id: None,
             focused_pane_cwd: None,
             tab_groups: Default::default(),
+            agent_tabs: Default::default(),
             agent: BTreeMap::new(),
         };
     }
@@ -321,7 +322,9 @@ impl State {
                 self.state.cache_mask = UpdateEventMask::Tab as u8;
 
                 // pane 关掉后，它的 agent 状态不该继续挂在 Tab 上
-                let live: Vec<u32> = self
+                // 清单可能是空的（插件刚加载 / 会话被恢复），此时不能把
+                // pipe 上报的状态全删掉，否则状态会在下次刷新时消失
+                let live: std::collections::BTreeSet<u32> = self
                     .state
                     .panes
                     .panes
@@ -329,7 +332,10 @@ impl State {
                     .flatten()
                     .map(|pane| pane.id)
                     .collect();
-                self.state.agent.retain(|pane_id, _| live.contains(pane_id));
+                if !live.is_empty() {
+                    self.state.agent.retain(|id, _| live.contains(id));
+                    self.state.agent_tabs.retain(|tab, _| self.state.tabs.iter().any(|t| t.position == *tab));
+                }
 
                 self.update_focused_pane();
 
