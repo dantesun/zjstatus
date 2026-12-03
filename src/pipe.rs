@@ -1,6 +1,7 @@
 use std::ops::Sub;
 
 use chrono::{Duration, Local};
+use zellij_tile::prelude::PaneId;
 
 use crate::{
     config::ZellijState,
@@ -67,6 +68,15 @@ fn process_line(state: &mut ZellijState, line: &str) -> bool {
 
             should_render = true;
         }
+        "agent" => {
+            if parts.len() < 3 {
+                return false;
+            }
+
+            if agent_status(state, parts[2], parts.get(3).and_then(|id| id.trim().parse().ok())) {
+                should_render = true;
+            }
+        }
         "pipe" => {
             if parts.len() < 4 {
                 return false;
@@ -80,6 +90,37 @@ fn process_line(state: &mut ZellijState, line: &str) -> bool {
     }
 
     should_render
+}
+
+/// 设置（或清除）一个 pane 的 agent 状态。
+///
+/// `zjstatus::agent::working::12` 或省略 pane id（默认当前焦点 pane）：
+/// `zjstatus::agent::done`。状态名见 `AgentReport::from_state_name`。
+fn agent_status(state: &mut ZellijState, name: &str, pane_id: Option<u32>) -> bool {
+    let Some(parsed) = crate::attention::AgentReport::from_state_name(name) else {
+        tracing::debug!("unknown agent status {name}");
+        return false;
+    };
+
+    let Some(pane_id) = pane_id.or(state.focused_pane_id.map(pane_number)) else {
+        tracing::debug!("no pane id for agent status {name}");
+        return false;
+    };
+
+    match parsed {
+        Some(report) => {
+            let changed = state.agent.get(&pane_id) != Some(&report);
+            state.agent.insert(pane_id, report);
+            changed
+        }
+        None => state.agent.remove(&pane_id).is_some(),
+    }
+}
+
+fn pane_number(pane_id: PaneId) -> u32 {
+    match pane_id {
+        PaneId::Terminal(id) | PaneId::Plugin(id) => id,
+    }
 }
 
 fn pipe(state: &mut ZellijState, name: &str, content: &str) {

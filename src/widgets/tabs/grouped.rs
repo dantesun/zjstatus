@@ -182,7 +182,7 @@ impl TabsWidget {
             }
             match &items[index] {
                 Item::Tab(tab) => segments.push(Segment {
-                    text: self.render_tab(tab, &state.panes, &state.mode),
+                    text: self.render_tab(tab, &state.panes, &state.mode, &state.agent),
                     action: Some(Action::Switch(tab.position)),
                 }),
                 Item::Group(group) => self.push_group(groups, group, state, &mut segments),
@@ -317,7 +317,7 @@ impl TabsWidget {
             ..tab.clone()
         };
         segments.push(Segment {
-            text: self.render_tab(&shown, &state.panes, &state.mode),
+            text: self.render_tab(&shown, &state.panes, &state.mode, &state.agent),
             action: Some(Action::Switch(tab.position)),
         });
     }
