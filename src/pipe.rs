@@ -107,14 +107,9 @@ fn agent_status(state: &mut ZellijState, name: &str, pane_id: Option<u32>) -> bo
         return false;
     };
 
-    match parsed {
-        Some(report) => {
-            let changed = state.agent.get(&pane_id) != Some(&report);
-            state.agent.insert(pane_id, report);
-            changed
-        }
-        None => state.agent.remove(&pane_id).is_some(),
-    }
+    let changed = state.agent.get(&pane_id) != Some(&parsed);
+    state.agent.insert(pane_id, parsed);
+    changed
 }
 
 fn pane_number(pane_id: PaneId) -> u32 {

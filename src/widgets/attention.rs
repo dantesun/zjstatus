@@ -58,20 +58,37 @@ impl Widget for AttentionWidget {
 #[cfg(test)]
 mod test {
     use super::*;
-    use zellij_tile::prelude::{AttentionCounts, TabAttention, TabInfo};
+    use zellij_tile::prelude::{
+        AttentionCounts, AttentionStatus, PaneAttention, PaneInfo, TabAttention, TabInfo,
+    };
 
-    fn tab(working: usize, needs_you: usize) -> TabInfo {
-        TabInfo {
-            attention: TabAttention {
-                counts: AttentionCounts {
-                    working,
-                    needs_you,
-                    ..AttentionCounts::default()
-                },
-                ..TabAttention::default()
+    fn pane(status: AttentionStatus) -> PaneInfo {
+        PaneInfo {
+            attention: PaneAttention {
+                status,
+                ..PaneAttention::default()
             },
-            ..TabInfo::default()
+            ..PaneInfo::default()
         }
+    }
+
+    /// One entry per tab: `(working, needs_you)` panes in that tab.
+    fn state_of(tabs: &[(usize, usize)]) -> ZellijState {
+        let mut state = ZellijState::default();
+        for (position, (working, needs_you)) in tabs.iter().enumerate() {
+            state.tabs.push(TabInfo {
+                position,
+                tab_id: position,
+                ..TabInfo::default()
+            });
+            let mut panes: Vec<PaneInfo> = Vec::new();
+            panes.extend((0..*working).map(|_| pane(AttentionStatus::Working)));
+            panes.extend((0..*needs_you).map(|_| pane(AttentionStatus::NeedsYou)));
+            if !panes.is_empty() {
+                state.panes.panes.insert(position, panes);
+            }
+        }
+        state
     }
 
     #[test]
@@ -80,14 +97,8 @@ mod test {
         let widget = AttentionWidget::new(&config);
         let base = FormattedPart::default();
 
-        let busy = ZellijState {
-            tabs: vec![tab(1, 0), tab(2, 1)],
-            ..ZellijState::default()
-        };
-        let idle = ZellijState {
-            tabs: vec![tab(0, 0)],
-            ..ZellijState::default()
-        };
+        let busy = state_of(&[(1, 0), (2, 1)]);
+        let idle = state_of(&[(0, 0)]);
 
         let expected = [" ", "●", "1", " ", "◐", "3", " "]
             .iter()
